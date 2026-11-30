@@ -31,8 +31,11 @@ packages:
   - github-cli
   - glab
   - go
+  - go-yq
+  - imagemagick
   - jq
   - less
+  - lsof
   - man-db
   - nano
   - neovim
@@ -40,16 +43,21 @@ packages:
   - npm
   - opencode
   - openssh
+  - pandoc-cli
   - poppler
   - ripgrep
   - rsync
+  - shellcheck
   - starship
+  - strace
   - tesseract
   - tesseract-data-eng
   - tesseract-data-fra
   - tmux
   - unzip
+  - uv
   - wget
+  - zip
 
 # Files under guest/ (plus config/persist-home.conf), packed by build-image.sh.
 write_files:
