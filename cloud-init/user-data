@@ -40,9 +40,13 @@ packages:
   - npm
   - opencode
   - openssh
+  - poppler
   - ripgrep
   - rsync
   - starship
+  - tesseract
+  - tesseract-data-eng
+  - tesseract-data-fra
   - tmux
   - unzip
   - wget
