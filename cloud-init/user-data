@@ -59,6 +59,28 @@ packages:
   - wget
   - zip
 
+  # Runtime libraries and fonts for project-managed Playwright Chromium.
+  - alsa-lib
+  - at-spi2-core
+  - cairo
+  - glib2
+  - libcups
+  - libdrm
+  - libx11
+  - libxcb
+  - libxcomposite
+  - libxdamage
+  - libxext
+  - libxfixes
+  - libxkbcommon
+  - libxrandr
+  - mesa
+  - noto-fonts-emoji
+  - nspr
+  - nss
+  - pango
+  - ttf-liberation
+
 # Files under guest/ (plus config/persist-home.conf), packed by build-image.sh.
 write_files:
   - path: /var/lib/arch-agent/guest-files.tar.gz

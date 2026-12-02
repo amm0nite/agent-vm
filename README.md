@@ -66,6 +66,13 @@ For example, guest port 8080 becomes available at `http://127.0.0.1:8080`.
 The service can listen on `127.0.0.1` or `0.0.0.0` inside the VM. Forwarded ports
 are accessible only from the host and close when the session ends.
 
+### Run Playwright tests
+
+The guest includes the system dependencies for headless Chromium. After
+installing your project's dependencies, run `npx playwright install chromium`
+and then your project's E2E command. Playwright's browser cache is kept across
+VM restarts, so a cached browser build can be reused.
+
 ### Use Git over SSH
 
 Forward a dedicated Git key from the host:
