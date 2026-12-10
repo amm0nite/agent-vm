@@ -66,6 +66,14 @@ For example, guest port 8080 becomes available at `http://127.0.0.1:8080`.
 The service can listen on `127.0.0.1` or `0.0.0.0` inside the VM. Forwarded ports
 are accessible only from the host and close when the session ends.
 
+### Pass through a USB device
+
+Find the vendor and product ID in the host's `lsusb` output, then run
+`./run.sh --usb VENDOR:PRODUCT` (for example, `./run.sh --usb 0d8c:0220`).
+If your user lacks access, the launcher uses `sudo` and `setfacl` (from the
+`acl` package) to grant it until the device is unplugged. The guest takes
+control of the device while the VM is running.
+
 ### Run Playwright tests
 
 The guest includes the system dependencies for headless Chromium. After

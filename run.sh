@@ -8,9 +8,10 @@ workspace_size="${ARCH_AGENT_WORKSPACE_SIZE:-64G}"
 ssh_port="${ARCH_AGENT_SSH_PORT:-2222}"
 git_ssh_key=""
 forwarded_ports=()
+usb_device=""
 
 usage() {
-  printf 'usage: %s [--git-ssh-key PATH] [--forward PORT]...\n' "$0"
+  printf 'usage: %s [--git-ssh-key PATH] [--forward PORT]... [--usb VENDOR:PRODUCT]\n' "$0"
 }
 
 while (( $# > 0 )); do
@@ -35,6 +36,14 @@ while (( $# > 0 )); do
       [[ -n "$forward_port" ]] || die "--forward requires a TCP port"
       forwarded_ports+=("$forward_port")
       shift
+      ;;
+    --usb)
+      (( $# >= 2 )) || die "--usb requires a USB ID (VENDOR:PRODUCT)"
+      [[ -z "$usb_device" ]] || die "--usb can only be specified once"
+      usb_device="$2"
+      [[ "$usb_device" =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{4}$ ]] || \
+        die "--usb requires a USB ID (VENDOR:PRODUCT)"
+      shift 2
       ;;
     -h|--help)
       usage
@@ -62,6 +71,32 @@ for (( port_index = 0; port_index < ${#forwarded_ports[@]}; port_index++ )); do
       die "--forward port $forward_port was specified more than once"
   done
 done
+
+usb_qemu_args=()
+if [[ -n "$usb_device" ]]; then
+  vm_require_command lsusb "install usbutils"
+  usb_match="$(lsusb -d "$usb_device")" || die "could not find USB device $usb_device on the host"
+  [[ "$usb_match" != *$'\n'* ]] || die "multiple USB devices match $usb_device"
+  [[ "$usb_match" =~ ^Bus\ ([0-9]{3})\ Device\ ([0-9]{3}): ]] || \
+    die "could not read the bus and address for USB device $usb_device"
+  usb_bus="${BASH_REMATCH[1]}"
+  usb_address="${BASH_REMATCH[2]}"
+  usb_node="/dev/bus/usb/$usb_bus/$usb_address"
+  [[ -c "$usb_node" ]] || die "USB device node $usb_node is unavailable on the host"
+  if [[ ! -r "$usb_node" || ! -w "$usb_node" ]]; then
+    vm_require_command setfacl "install acl"
+    vm_require_command sudo "grant your user read/write access to $usb_node"
+    printf 'Requesting access to USB device %s (%s).\n' "$usb_device" "$usb_node"
+    sudo -- setfacl -m "u:$(id -u):rw" "$usb_node" || \
+      die "could not grant access to USB device $usb_device"
+  fi
+  [[ -r "$usb_node" && -w "$usb_node" ]] || \
+    die "USB device $usb_device requires read/write access to $usb_node on the host"
+  usb_qemu_args=(
+    -device qemu-xhci,id=xhci
+    -device "usb-host,bus=xhci.0,hostbus=$((10#$usb_bus)),hostaddr=$((10#$usb_address)),vendorid=0x${usb_device%:*},productid=0x${usb_device#*:}"
+  )
+fi
 
 vm_require_command qemu-img "install QEMU"
 vm_require_command qemu-system-x86_64 "install QEMU"
@@ -237,7 +272,7 @@ vm_set_qemu_args "$overlay_image" 127.0.0.1 "$ssh_port"
 previous_job=${!:-}
 qemu_starting=true
 setsid qemu-system-x86_64 \
-  "${vm_qemu_args[@]}" \
+  "${vm_qemu_args[@]}" "${usb_qemu_args[@]}" \
   -display none \
   -monitor none \
   -serial "file:$serial_log" &
