@@ -74,6 +74,11 @@ If your user lacks access, the launcher uses `sudo` and `setfacl` (from the
 `acl` package) to grant it until the device is unplugged. The guest takes
 control of the device while the VM is running.
 
+### Share the host microphone
+
+Run `./run.sh --mic` to share your host's default input. This requires a
+running PipeWire session and a QEMU build with PipeWire and VirtIO sound support.
+
 ### Run Playwright tests
 
 The guest includes the system dependencies for headless Chromium. After

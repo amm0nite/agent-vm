@@ -9,9 +9,10 @@ ssh_port="${ARCH_AGENT_SSH_PORT:-2222}"
 git_ssh_key=""
 forwarded_ports=()
 usb_device=""
+share_mic=false
 
 usage() {
-  printf 'usage: %s [--git-ssh-key PATH] [--forward PORT]... [--usb VENDOR:PRODUCT]\n' "$0"
+  printf 'usage: %s [--git-ssh-key PATH] [--forward PORT]... [--usb VENDOR:PRODUCT] [--mic]\n' "$0"
 }
 
 while (( $# > 0 )); do
@@ -44,6 +45,10 @@ while (( $# > 0 )); do
       [[ "$usb_device" =~ ^[[:xdigit:]]{4}:[[:xdigit:]]{4}$ ]] || \
         die "--usb requires a USB ID (VENDOR:PRODUCT)"
       shift 2
+      ;;
+    --mic)
+      share_mic=true
+      shift
       ;;
     -h|--help)
       usage
@@ -265,6 +270,13 @@ for forward_port in "${forwarded_ports[@]}"; do
 done
 
 vm_set_qemu_args "$overlay_image" 127.0.0.1 "$ssh_port"
+if [[ "$share_mic" == true ]]; then
+  printf 'Microphone sharing enabled via PipeWire.\n'
+  vm_qemu_args+=(
+    -audiodev pipewire,id=mic
+    -device virtio-sound-pci,audiodev=mic
+  )
+fi
 # Keep QEMU as our child so cleanup knows its PID throughout startup. With
 # -daemonize, Ctrl+C could run cleanup before the daemon wrote its PID file.
 # A separate session keeps terminal signals from killing QEMU before cleanup
@@ -309,6 +321,12 @@ if ! timeout --kill-after=2s 5s ssh "${ssh_options[@]}" \
     -o ConnectTimeout=2 agent@127.0.0.1 \
     'systemctl is-active --quiet prepare-workspace.service && mountpoint -q /workspace'; then
   die "workspace preparation failed; refusing to start a session (see the retained serial log)"
+fi
+
+# SSH sessions do not receive the sound device ACLs granted to local logins.
+if [[ "$share_mic" == true ]] && ! timeout --kill-after=2s 5s ssh "${ssh_options[@]}" \
+    -o ConnectTimeout=2 agent@127.0.0.1 'sudo usermod -aG audio agent'; then
+  die "could not grant the guest agent access to the microphone"
 fi
 
 # Reclaim host storage occupied by blocks deleted during earlier sessions.
